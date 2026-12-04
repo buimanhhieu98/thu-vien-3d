@@ -21,7 +21,10 @@ aside h3 button{padding:2px 8px;font-size:12px;border-radius:7px;text-transform:
 .cat:hover,.prj:hover{background:var(--card2)}
 .cat.on,.prj.on{background:var(--acc2);color:var(--acc)}
 .cat b,.prj b{color:var(--mut);font-weight:400;font-size:12px}
-.cat.sub{padding-left:22px;font-size:12.5px}
+.cat{justify-content:flex-start;align-items:center;gap:2px}
+.cat .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat .tw{width:20px;height:20px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;color:var(--mut);font-size:12px}
+.cat .tw:not(.no):hover{background:var(--bd);color:var(--fg)}
 .prj .cur{font-size:10.5px;color:var(--ok);margin-left:6px}
 .hint{color:var(--mut);font-size:11.5px;padding:2px 8px 4px}
 main{min-width:0}
@@ -244,13 +247,30 @@ function drawTags(base){
   .map(([t,i])=>`<span class="chip${SEL.has(i)?" on":""}" data-t="${i}">${esc(t[1])}<b>${cnt[i]}</b></span>`).join("")||'<span class="hint">—</span>'}</div>`).join("");
  $("#active").innerHTML=SEL.size?`<span class="hint" style="padding:0">Đang lọc:</span>`+[...SEL].map(i=>`<span class="chip on" data-t="${i}">${esc(TAGS[i][1])} ✕</span>`).join("")+`<span class="chip" data-t="clear">Bỏ hết</span>`:"";
  $("#tagbtn").textContent=`🏷 Lọc theo loại${SEL.size?` (${SEL.size})`:""}`;$("#tagbtn").classList.toggle("on",SEL.size>0)}
-function drawCats(){const f=fold($("#catq").value.trim());const cnt={};
- M.forEach(m=>{const p=CATS[m.cat].split("/");for(let k=1;k<=p.length;k++){const key=p.slice(0,k).join("/");cnt[key]=(cnt[key]||0)+1}});
- const list=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,"vi")).filter(c=>!f||fold(c).includes(f));
- $("#cats").innerHTML=`<div class="cat${CAT<0&&!VIEWP?" on":""}" data-c="">Tất cả<b>${M.length}</b></div>`+
-  list.map(c=>{const d=c.split("/").length;const lbl=c.split("/").pop();const ci=CATS.indexOf(c);
-   return `<div class="cat${d>1?" sub":""}${ci===CAT&&ci>=0&&!VIEWP?" on":""}" data-c="${esc(c)}" title="${esc(c)}"><span>${esc(lbl)}</span><b>${cnt[c]}</b></div>`}).join("")}
-function setCat(c){if(c&&!CATS.includes(c)){CATS.push(c)}CAT=c?CATS.indexOf(c):-1;VIEWP=null;drawPrjs();drawCats();render();$("#side").classList.remove("on")}
+// cay danh muc: bam ▸ de mo/thu thu muc con, bam ten de xem
+const OPEN={mine:null,ext:null};
+const openSet=()=>OPEN[SRC]||(OPEN[SRC]=new Set());
+function drawCats(){const f=fold($("#catq").value.trim());const cnt={},kids={};
+ M.forEach(m=>{const p=CATS[m.cat].split("/");for(let k=1;k<=p.length;k++){const key=p.slice(0,k).join("/");
+  if(!cnt[key]){cnt[key]=0;const par=p.slice(0,k-1).join("/");(kids[par]||(kids[par]=[])).push(key)}cnt[key]++}});
+ const natural=(a,b)=>a.localeCompare(b,"vi",{numeric:true,sensitivity:"base"});
+ Object.values(kids).forEach(a=>a.sort(natural));
+ const op=openSet();
+ if(!op.size&&!op.init){op.init=1;if((kids[""]||[]).length<=3)(kids[""]||[]).forEach(k=>op.add(k))} // it thu muc goc -> mo san
+ const cur=CAT>=0&&!VIEWP?CATS[CAT]:"";
+ // khi loc: hien nhanh co ten khop (va cac thu muc cha cua no)
+ let show=null;if(f){show=new Set();Object.keys(cnt).forEach(c=>{if(fold(c.split("/").pop()).includes(f)){const p=c.split("/");for(let k=1;k<=p.length;k++)show.add(p.slice(0,k).join("/"))}})}
+ const rows=[];
+ (function walk(par,d){(kids[par]||[]).forEach(c=>{if(show&&!show.has(c))return;
+  const has=!!(kids[c]&&kids[c].length);const open=show?true:op.has(c);
+  rows.push(`<div class="cat${c===cur?" on":""}" data-c="${esc(c)}" title="${esc(c)}" style="padding-left:${6+d*14}px">`+
+   `<span class="tw${has?"":" no"}" data-tw="${esc(c)}">${has?(open?"▾":"▸"):""}</span><span class="lb">${esc(c.split("/").pop())}</span><b>${cnt[c]}</b></div>`);
+  if(has&&open)walk(c,d+1)})})("",0);
+ $("#cats").innerHTML=`<div class="cat${CAT<0&&!VIEWP?" on":""}" data-c=""><span class="tw no"></span><span class="lb">Tất cả</span><b>${M.length}</b></div>`+
+  (rows.join("")||'<div class="hint">Không có danh mục nào khớp.</div>')}
+function setCat(c){if(c&&!CATS.includes(c)){CATS.push(c)}CAT=c?CATS.indexOf(c):-1;VIEWP=null;
+ if(c){const p=c.split("/");for(let k=1;k<=p.length;k++)openSet().add(p.slice(0,k).join("/"))} // mo luon thu muc dang chon
+ drawPrjs();drawCats();render();$("#side").classList.remove("on")}
 // ---------- xem anh lon ----------
 function lbOpen(i){if(!FIL.length)return;LBI=i;$("#lb").classList.add("on");document.body.style.overflow="hidden";lbShow()}
 function lbShow(){const m=FIL[LBI];if(!m)return;$("#lbpos").textContent=`${LBI+1} / ${FIL.length}`;$("#lbcat").textContent=CATS[m.cat];
@@ -268,6 +288,7 @@ function lbClose(){$("#lb").classList.remove("on");document.body.style.overflow=
 document.addEventListener("click",e=>{
  const pa=e.target.closest("[data-pa]");if(pa){prjAction(pa.dataset.pa);return}
  const pj=e.target.closest(".prj");if(pj){VIEWP=pj.dataset.p;CAT=-1;SEL.clear();drawPrjs();drawCats();render();$("#side").classList.remove("on");return}
+ const tw=e.target.closest(".tw[data-tw]");if(tw&&tw.textContent){const k=tw.dataset.tw,o=openSet();o.has(k)?o.delete(k):o.add(k);drawCats();return}
  const c=e.target.closest(".cat");if(c){setCat(c.dataset.c);return}
  const st=e.target.closest(".star[data-s]");if(st){toggleStar(FIL[+st.dataset.s]);return}
  const k=e.target.closest("#strip [data-k]");if(k){LBI=+k.dataset.k;lbShow();return}
