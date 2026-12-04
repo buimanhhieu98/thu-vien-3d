@@ -102,13 +102,6 @@ mark{background:#5b4a1f;color:#ffd35b;border-radius:2px}
  <input id="pw" type="password" placeholder="Mật khẩu" autocomplete="current-password">
  <button class="pri" id="go">Vào</button><div id="gerr"></div>
 </div>
-<div id="xgate" style="display:none">
- <h2>📚 usdz-gallery</h2>
- <p>Thư viện này của <b>hoangduong314</b> và có mật khẩu riêng. Nhập đúng mật khẩu của trang đó để xem tại đây
-  (dữ liệu được đọc trực tiếp từ trang của họ, không lưu sang trang này).</p>
- <input id="xpw" type="password" placeholder="Mật khẩu usdz-gallery" autocomplete="off">
- <div style="display:flex;gap:8px"><button id="xback">← Quay lại</button><button class="pri" id="xgo">Vào</button></div><div id="xerr" style="color:#f0716a;font-size:12.5px;min-height:16px"></div>
-</div>
 <div id="app">
  <aside id="side">
   <h1>🗂 Thư viện 3D <button id="closeside" style="margin-left:auto;display:none">✕</button></h1>
@@ -309,20 +302,10 @@ function useDS(k){SRC=k;({M,CATS,TAGS}=DS[k]);CAT=-1;SEL.clear();VIEWP=null;
 function finish(m){m.catName=CATS_OF(m);m.hay=fold(dot([m.name,m.catName,m.meta,m.tags.map(i=>m._T[i][1]).join(" ")]));BYID[m.id]=m;return m}
 const CATS_OF=m=>m._C[m.cat];
 
-// --- usdz-gallery (cua hoangduong314): GIU NGUYEN MAT KHAU CUA HO, doc truc tiep tu trang cua ho, khong luu lai ---
+// --- usdz-gallery (cua hoangduong314): doc truc tiep tu trang cua ho, khong luu lai.
+//     05/12/2026: chu trang da dong y cho hien khong can mat khau (theo nguoi dung).
 const XBASE = "https://hoangduong314.github.io/usdz-gallery/";
-const XKEY = "tv3d_ext_ok";
-async function xHash(){const h=await(await fetch(XBASE+"?cb="+Date.now(),{cache:"no-store"})).text();
- const r=/const\s+HASH\s*=\s*["']([0-9a-f]{64})["']/.exec(h);if(!r)throw new Error("khong doc duoc trang");return r[1]}
-async function openExt(){
- if(DS.ext){useDS("ext");return}
- let hash;try{hash=await xHash()}catch(e){toast("Không kết nối được usdz-gallery");return}
- if(localStorage.getItem(XKEY)===hash){loadExt();return}
- $("#xgate").style.display="flex";$("#xerr").textContent="";$("#xpw").value="";$("#xpw").focus();
- $("#xgo").onclick=async()=>{if(await sha($("#xpw").value)===hash){localStorage.setItem(XKEY,hash);$("#xgate").style.display="none";loadExt()}
-  else $("#xerr").textContent="Sai mật khẩu"}}
-$("#xpw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#xgo").click()});
-$("#xback").onclick=()=>{$("#xgate").style.display="none"};
+async function openExt(){if(DS.ext){useDS("ext");return}loadExt()}
 async function loadExt(){
  $("#count").textContent="đang tải usdz-gallery…";
  try{const d=await(await fetch(XBASE+"gallery.json?cb="+Date.now(),{cache:"no-store"})).json();
