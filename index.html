@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Thư viện 3D</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--card2:#1e232c;--bd:#2a303b;--fg:#e7e9ee;--mut:#8d96a5;--acc:#e0a243;--acc2:#3a2c14;--ok:#7fd08f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+a{color:inherit}
+#app{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--bd);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+aside h1{font-size:16px;padding:0 6px 10px;display:flex;gap:8px;align-items:center}
+#catq{width:100%;background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:8px;padding:7px 10px;margin-bottom:8px;outline:none}
+.cat{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:7px;cursor:pointer;font-size:13px}
+.cat:hover{background:var(--card2)}
+.cat.on{background:var(--acc2);color:var(--acc)}
+.cat b{color:var(--mut);font-weight:400;font-size:12px}
+.cat.sub{padding-left:22px;font-size:12.5px}
+main{min-width:0}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 18px;border-bottom:1px solid var(--bd);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#q{flex:1;min-width:200px;background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:10px;padding:10px 14px;font-size:15px;outline:none}
+#q:focus,#catq:focus{border-color:var(--acc)}
+button,select{background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:10px;padding:9px 12px;font-size:13.5px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a1205;font-weight:600}
+label.ck{color:var(--mut);font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+#count{color:var(--mut);font-size:13px}
+#menu{display:none}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:14px 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card:hover{border-color:var(--acc)}
+.th{aspect-ratio:4/3;background:var(--card2);display:flex;align-items:center;justify-content:center;cursor:zoom-in;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.noimg{font-size:30px;color:var(--mut)}
+.bd{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.nm{font-weight:600;font-size:13px;word-break:break-all}
+.mt{color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{margin-top:auto;display:flex;gap:6px;padding-top:4px}
+.btn{flex:1;text-align:center;background:var(--card2);border:1px solid var(--bd);border-radius:7px;padding:5px 0;font-size:12px;text-decoration:none;cursor:pointer}
+.btn.dl{color:var(--ok);border-color:#2a5a35}
+.btn:hover{border-color:var(--acc)}
+.btn.off{opacity:.4;pointer-events:none}
+mark{background:#5b4a1f;color:#ffd35b;border-radius:2px}
+#more{text-align:center;color:var(--mut);padding:20px}
+#lb{position:fixed;inset:0;background:rgba(8,9,12,.97);z-index:20;display:none;flex-direction:column}
+#lb.on{display:flex}
+.lbt{display:flex;gap:14px;align-items:center;padding:10px 16px;color:var(--mut)}
+.lbt .sp{flex:1}
+.lbm{flex:1;display:flex;min-height:0}
+.lbi{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:0 60px;min-width:0}
+.lbi img{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:8px}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;font-size:22px}
+.nav.p{left:10px}.nav.n{right:10px}
+.side{width:320px;border-left:1px solid var(--bd);padding:18px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.side .nm{font-size:17px}
+.side .btn{padding:10px 0;font-size:14px;flex:none;display:block}
+#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#gate input{background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:10px;padding:11px 14px;font-size:15px;width:260px;outline:none}
+#gerr{color:#f0716a;font-size:12.5px;min-height:16px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--acc);color:#1a1205;padding:7px 16px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:30}
+@media(max-width:820px){#app{grid-template-columns:1fr}aside{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);height:100vh}
+ aside.on{display:block}#menu{display:inline-block}#grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:10px;gap:8px}
+ header{padding:10px}.lbm{flex-direction:column}.side{width:auto;border-left:none;border-top:1px solid var(--bd)}.lbi{padding:0 52px}}
+</style>
+</head>
+<body>
+<div id="gate" style="display:none">
+ <h2>🗂 Thư viện 3D</h2>
+ <input id="pw" type="password" placeholder="Mật khẩu" autocomplete="current-password">
+ <button class="pri" id="go">Vào</button><div id="gerr"></div>
+</div>
+<div id="app">
+ <aside id="side">
+  <h1>🗂 Thư viện 3D <button id="closeside" style="margin-left:auto;display:none">✕</button></h1>
+  <input id="catq" placeholder="Lọc danh mục…" autocomplete="off">
+  <div id="cats"></div>
+ </aside>
+ <main>
+  <header>
+   <button id="menu">☰ Danh mục</button>
+   <input id="q" placeholder="Tìm theo tên / mã model, danh mục…" autocomplete="off">
+   <label class="ck"><input type="checkbox" id="onlyimg" checked> Chỉ có ảnh</label>
+   <button class="pri" id="play">▶ Xem liên tiếp</button>
+   <span id="count">đang tải…</span>
+  </header>
+  <div id="grid"></div><div id="more"></div>
+ </main>
+</div>
+<div id="lb">
+ <div class="lbt"><b id="lbpos"></b><span id="lbcat"></span><span class="sp"></span><span>← → chuyển · Esc đóng</span><button id="lbx">✕</button></div>
+ <div class="lbm">
+  <div class="lbi"><button class="nav p" id="lbp">‹</button><img id="lbimg" alt=""><button class="nav n" id="lbn">›</button></div>
+  <div class="side"><div class="nm" id="lbname"></div><div class="mt" id="lbmeta" style="white-space:normal"></div><div id="lbdl"></div>
+   <span class="btn" id="lbcopy">📋 Copy tên</span></div>
+ </div>
+</div>
+<div id="toast"></div>
+<script>
+// Mat khau chi la lop che man hinh (du lieu van cong khai). De trong = khong hoi mat khau.
+const HASH = "";
+const CHUNK = 120;
+let M = [], CATS = [], CH = "", FIL = [], SHOWN = 0, CAT = -1, LBI = 0, Q = [];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fold = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+function toast(t){const e=$("#toast");e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,2000)}
+const thumb = m => m.thumb ? `t/${m.id}.webp` : "";
+const link = id => `https://t.me/c/${CH}/${id}`;
+function dlHTML(m, big){
+  if(!m.msgs.length) return `<a class="btn dl" href="https://t.me/c/${CH}/1" target="_blank">⬇ Mở kênh</a>`;
+  if(m.msgs.length===1) return `<a class="btn dl" href="${link(m.msgs[0])}" target="_blank">⬇ Tải (Telegram)</a>`;
+  return m.msgs.map((id,i)=>`<a class="btn dl" href="${link(id)}" target="_blank">⬇ Phần ${i+1}${big?'/'+m.msgs.length:''}</a>`).join("");
+}
+function hl(t){let h=esc(t);Q.filter(x=>x.length>1).forEach(x=>{h=h.replace(new RegExp("("+x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"),"<mark>$1</mark>")});return h}
+function card(m,i){return `<div class="card"><div class="th" data-i="${i}">${m.thumb?`<img loading="lazy" src="${thumb(m)}" alt="">`:`<span class="noimg">📦</span>`}</div>
+ <div class="bd"><div class="nm">${hl(m.name)}</div><div class="mt" title="${esc(CATS[m.cat])}">${esc(CATS[m.cat])}</div><div class="mt">${esc(m.size)}${m.msgs.length>1?' · '+m.msgs.length+' phần':''}</div>
+ <div class="acts">${m.msgs.length>1?`<span class="btn dl" data-i="${i}">⬇ ${m.msgs.length} phần</span>`:dlHTML(m)}</div></div></div>`}
+function draw(){$("#grid").innerHTML=FIL.slice(0,SHOWN).map((m,i)=>card(m,i)).join("");
+ $("#more").textContent=SHOWN<FIL.length?`Đang hiện ${SHOWN}/${FIL.length} — cuộn để xem thêm`:""}
+function render(){
+ Q=fold($("#q").value.trim()).split(/\s+/).filter(Boolean);
+ const only=$("#onlyimg").checked;
+ FIL=M.filter(m=>(CAT<0||m.cat===CAT||CATS[m.cat].startsWith(CATS[CAT]+"/"))&&(!only||m.thumb)&&(!Q.length||Q.every(x=>m.hay.includes(x))));
+ SHOWN=Math.min(CHUNK,FIL.length);
+ $("#count").textContent=`${FIL.length.toLocaleString("vi")} / ${M.length.toLocaleString("vi")} model`;
+ $("#play").textContent=`▶ Xem liên tiếp`;draw();window.scrollTo({top:0})}
+function drawCats(){const f=fold($("#catq").value.trim());const cnt={};
+ M.forEach(m=>{const p=CATS[m.cat].split("/");for(let k=1;k<=p.length;k++){const key=p.slice(0,k).join("/");cnt[key]=(cnt[key]||0)+1}});
+ const list=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,"vi")).filter(c=>!f||fold(c).includes(f));
+ $("#cats").innerHTML=`<div class="cat${CAT<0?" on":""}" data-c="">Tất cả<b>${M.length}</b></div>`+
+  list.map(c=>{const d=c.split("/").length;const lbl=c.split("/").pop();const ci=CATS.indexOf(c);
+   return `<div class="cat${d>1?" sub":""}${ci===CAT&&ci>=0?" on":""}" data-c="${esc(c)}" title="${esc(c)}"><span>${esc(lbl)}</span><b>${cnt[c]}</b></div>`}).join("")}
+function setCat(c){if(c&&!CATS.includes(c)){CATS.push(c)}CAT=c?CATS.indexOf(c):-1;drawCats();render();$("#side").classList.remove("on")}
+function lbOpen(i){if(!FIL.length)return;LBI=i;$("#lb").classList.add("on");document.body.style.overflow="hidden";lbShow()}
+function lbShow(){const m=FIL[LBI];if(!m)return;$("#lbpos").textContent=`${LBI+1} / ${FIL.length}`;$("#lbcat").textContent=CATS[m.cat];
+ $("#lbimg").src=thumb(m);$("#lbimg").style.visibility=m.thumb?"visible":"hidden";$("#lbname").textContent=m.name;
+ $("#lbmeta").textContent=`${CATS[m.cat]} · ${m.size}`;$("#lbdl").innerHTML=dlHTML(m,true);
+ [1,2,-1].forEach(d=>{const n=FIL[LBI+d];if(n&&n.thumb)new Image().src=thumb(n)})}
+function lbGo(d){LBI=Math.max(0,Math.min(FIL.length-1,LBI+d));lbShow()}
+function lbClose(){$("#lb").classList.remove("on");document.body.style.overflow=""}
+document.addEventListener("click",e=>{
+ const c=e.target.closest(".cat");if(c){setCat(c.dataset.c);return}
+ const t=e.target.closest(".th[data-i]");if(t){lbOpen(+t.dataset.i);return}
+ const d=e.target.closest(".btn.dl[data-i]");if(d){lbOpen(+d.dataset.i);return}});
+$("#lbx").onclick=lbClose;$("#lbp").onclick=()=>lbGo(-1);$("#lbn").onclick=()=>lbGo(1);
+$("#lbcopy").onclick=()=>navigator.clipboard.writeText(FIL[LBI].name).then(()=>toast("Đã copy tên"));
+document.addEventListener("keydown",e=>{if(!$("#lb").classList.contains("on"))return;
+ if(e.key==="ArrowRight")lbGo(1);else if(e.key==="ArrowLeft")lbGo(-1);else if(e.key==="Escape")lbClose()});
+let sx=0;$("#lb").addEventListener("touchstart",e=>sx=e.touches[0].clientX);
+$("#lb").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50)lbGo(dx<0?1:-1)});
+$("#play").onclick=()=>FIL.length?lbOpen(0):toast("Không có model nào");
+let tmr;$("#q").addEventListener("input",()=>{clearTimeout(tmr);tmr=setTimeout(render,180)});
+$("#catq").addEventListener("input",drawCats);$("#onlyimg").addEventListener("change",render);
+$("#menu").onclick=()=>{$("#side").classList.add("on");$("#closeside").style.display="inline-block"};
+$("#closeside").onclick=()=>$("#side").classList.remove("on");
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&SHOWN<FIL.length){SHOWN=Math.min(SHOWN+CHUNK,FIL.length);draw()}},{rootMargin:"900px"}).observe($("#more"));
+async function boot(){
+ try{const d=await(await fetch("gallery.json?v="+Date.now())).json();
+  CATS=d.cats;CH=d.channel;
+  M=d.models.map(r=>{const m={id:r[0],cat:r[1],name:r[2],size:r[3],thumb:!!r[4],msgs:r[5]||[]};m.hay=fold(m.name+" "+CATS[m.cat]);return m});
+  drawCats();render();
+ }catch(e){$("#count").textContent="Lỗi tải dữ liệu"}}
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+if(!HASH||localStorage.getItem("tv3d_ok")===HASH){boot()}else{
+ $("#gate").style.display="flex";
+ $("#go").onclick=async()=>{if(await sha($("#pw").value)===HASH){localStorage.setItem("tv3d_ok",HASH);$("#gate").remove();boot()}else $("#gerr").textContent="Sai mật khẩu"};
+ $("#pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#go").click()})}
+</script>
+</body>
+</html>
