@@ -15,7 +15,7 @@ aside{border-right:1px solid var(--bd);padding:14px 10px;position:sticky;top:0;h
 aside h1{font-size:16px;padding:0 6px 10px;display:flex;gap:8px;align-items:center}
 aside h3{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:12px 8px 6px;display:flex;align-items:center;gap:6px}
 aside h3 .sp{flex:1}
-aside h3 button{padding:2px 8px;font-size:12px;border-radius:7px;text-transform:none;letter-spacing:0}
+aside h3 button{padding:3px 7px;font-size:13px;line-height:1.2;border-radius:7px;text-transform:none;letter-spacing:0;white-space:nowrap}
 #catq{width:100%;background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:8px;padding:7px 10px;margin-bottom:8px;outline:none}
 .cat,.prj{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:7px;cursor:pointer;font-size:13px}
 .cat:hover,.prj:hover{background:var(--card2)}
@@ -109,7 +109,7 @@ mark{background:#5b4a1f;color:#ffd35b;border-radius:2px}
  <aside id="side">
   <h1>🗂 Thư viện 3D <button id="closeside" style="margin-left:auto;display:none">✕</button></h1>
   <div class="srcs"><button data-src="mine" class="on">🗂 Của tôi</button><button data-src="ext">📚 usdz-gallery</button></div>
-  <h3>⭐ Dự án của tôi<span class="sp"></span><button id="pnew" title="Tạo dự án mới">+ Mới</button><button id="pimp" title="Mở file dự án đã lưu">📂</button></h3>
+  <h3>⭐ Dự án<span class="sp"></span><button id="pnew" title="Tạo dự án mới">＋</button><button id="pall" title="Lưu TẤT CẢ dự án ra 1 file (để chép sang máy khác / cất giữ)">💾</button><button id="pimp" title="Mở file dự án đã lưu (1 dự án hoặc tất cả)">📂</button></h3>
   <div id="prjs"></div>
   <div class="hint">Bấm ☆ trên ảnh để thêm model vào dự án đang chọn (dấu ●).</div>
   <h3>📁 Danh mục</h3>
@@ -194,8 +194,7 @@ function prjAction(a){const n=VIEWP;
  const ms=P.list[n].map(id=>BYID[id]).filter(Boolean);
  if(a==="copy"){const t=`Dự án: ${n} (${ms.length} model)\n\n`+ms.map((m,i)=>`${i+1}. ${dot([m.name,m.catName,sz(m)])}\n   ${m.url?m.url:m.msgs.length?m.msgs.map(link).join("\n   "):"(chưa có link)"}`).join("\n");
   navigator.clipboard.writeText(t).then(()=>toast("Đã copy danh sách"));return}
- if(a==="save"){const b=new Blob([JSON.stringify({du_an:n,model:P.list[n],ten:ms.map(m=>m.name)},null,1)],{type:"application/json"});
-  const u=URL.createObjectURL(b);const x=document.createElement("a");x.href=u;x.download=`du-an-${n}.json`;x.click();setTimeout(()=>URL.revokeObjectURL(u),2000);return}
+ if(a==="save"){saveFile(`du-an-${n}.json`,{du_an:n,model:P.list[n],ten:ms.map(m=>m.name)});return}
  if(a==="ren"){const nn=(prompt("Tên mới cho dự án:",n)||"").trim();if(!nn||nn===n)return;if(P.list[nn])return toast("Đã có dự án tên này");
   P.list[nn]=P.list[n];delete P.list[n];if(P.cur===n)P.cur=nn;VIEWP=nn;saveP();drawPrjs();return}
  if(a==="del"){if(!confirm(`Xoá dự án "${n}" (${P.list[n].length} model)? Chỉ xoá danh sách, không xoá file trên Telegram.`))return;
@@ -203,9 +202,20 @@ function prjAction(a){const n=VIEWP;
   VIEWP=null;saveP();drawPrjs();render();}}
 $("#pnew").onclick=()=>{const n=(prompt("Tên dự án mới (vd: Nhà anh Hùng - Đồng Nai):")||"").trim();if(!n)return;
  if(P.list[n])return toast("Đã có dự án tên này");P.list[n]=[];P.cur=n;VIEWP=n;saveP();drawPrjs();render()};
+function saveFile(name,obj){const b=new Blob([JSON.stringify(obj,null,1)],{type:"application/json"});
+ const u=URL.createObjectURL(b);const x=document.createElement("a");x.href=u;x.download=name.replace(/[\\/:*?"<>|]/g,"_");x.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+$("#pall").onclick=()=>{const n=Object.keys(P.list).length,t=Object.values(P.list).reduce((s,a)=>s+a.length,0);
+ const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+ saveFile(`tat-ca-du-an-${ds}.json`,{loai:"tat-ca-du-an",luc:d.toISOString(),dang_chon:P.cur,du_an:P.list});
+ toast(`Đã lưu ${n} dự án (${t} model) ra file`)};
 $("#pimp").onclick=()=>$("#pfile").click();
 $("#pfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
- try{const d=JSON.parse(await f.text());let n=String(d.du_an||f.name.replace(/\.json$/,"")).trim();const ids=(d.model||[]).filter(x=>typeof x==="string");
+ try{const d=JSON.parse(await f.text());const ok=a=>Array.isArray(a)?a.filter(x=>typeof x==="string"):[];
+  if(d.loai==="tat-ca-du-an"&&d.du_an&&typeof d.du_an==="object"){ // file tat ca du an: gop vao, trung ten thi cong them model (khong mat gi)
+   let add=0,neu=0;for(const [k,v] of Object.entries(d.du_an)){const n=String(k).trim();if(!n)continue;
+    const cur=P.list[n]||(neu++,P.list[n]=[]);for(const id of ok(v))if(!cur.includes(id)){cur.push(id);add++}}
+   saveP();drawPrjs();render();toast(`Đã mở file: ${neu} dự án mới, thêm ${add} model`);return}
+  let n=String(d.du_an||f.name.replace(/\.json$/,"")).trim();const ids=ok(d.model);
   if(P.list[n])n+=" (mở lại)";P.list[n]=ids;VIEWP=n;saveP();drawPrjs();render();toast(`Đã mở dự án "${n}"`)}catch(err){toast("File không đúng định dạng")}};
 
 // ---------- hien thi ----------
