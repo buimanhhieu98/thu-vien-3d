@@ -397,10 +397,14 @@ async function loadEmb(name){
  const [j,b]=await Promise.all([fetch(`emb/${name}.json?v=${VER}`).then(r=>{if(!r.ok)throw 0;return r.json()}),
   fetch(`emb/${name}.bin?v=${VER}`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
  return EMB[name]={ids:j.ids,dim:j.dim,vec:new Int8Array(b),row:new Map(j.ids.map((id,i)=>[id,i]))}}
+const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
+let EXT_FAIL=false;
 async function ensureAll(){
- const tasks=[loadEmb("mine")];
- tasks.push((async()=>{try{if(!DS.ext)await loadExt(false);await loadEmb("ext")}catch(e){console.warn("usdz",e)}})());
- await Promise.all(tasks)}
+ // kho cua ban: bat buoc. usdz: toi da 40 giay, neu loi/cham thi van tim trong kho cua ban
+ const ext=(async()=>{if(EXT_FAIL)return;try{await withTimeout((async()=>{if(!DS.ext)await loadExt(false);await loadEmb("ext")})(),40000,"usdz cham")}
+  catch(e){EXT_FAIL=true;console.warn("usdz",e)}})();
+ await withTimeout(loadEmb("mine"),60000,"Không tải được dữ liệu thư viện (mạng chậm?)");
+ await ext}
 const embKey = m => m.src==="ext" ? ["ext", m.id.slice(2)] : ["mine", m.id];
 function modelOf(name,id){return name==="ext"?BYID["x:"+id]:BYID[id]}
 function nearest(q, skipId){
@@ -431,36 +435,76 @@ async function findSimilar(m){
  if(r===undefined)return toast("Ảnh model này chưa được phân tích (sẽ có sau lần cập nhật tới)");
  const q=new Float32Array(E.dim);for(let k=0;k<E.dim;k++)q[k]=E.vec[r*E.dim+k]/127;
  showSim(`Tương tự: ${m.name}`, thumb(m), nearest(q, m.id))}
-// bo AI cho anh nguoi dung dua vao (chi tai khi dung lan dau, ~85 MB, trinh duyet nho lai)
-let ENC=null;
-async function encoder(st){
- if(ENC)return ENC;
- const T=await import(TJS);
- T.env.allowLocalModels=false;
- const seen={};
- const prog=p=>{if(p.status==="progress"&&p.total){seen[p.file]=[p.loaded,p.total];
-  const [l,t]=Object.values(seen).reduce((a,x)=>[a[0]+x[0],a[1]+x[1]],[0,0]);st(`Đang tải bộ AI lần đầu (${Math.round(t/1048576)} MB): ${Math.round(l*100/t)}%…`)}};
- const proc=await T.AutoProcessor.from_pretrained(CLIP_ID);
- const model=await T.CLIPVisionModelWithProjection.from_pretrained(CLIP_ID,{dtype:"q8",device:"wasm",progress_callback:prog});
- return ENC={T,proc,model}}
+// bo AI cho anh nguoi dung dua vao: chay trong Web Worker (trang khong bi dong cung khi may cham),
+// tai lan dau ~85 MB (trinh duyet nho lai). Thu lan luot nhieu CDN neu 1 CDN bi chan/cham.
+const TJS_URLS=[TJS,"https://unpkg.com/@huggingface/transformers@4.3.2/dist/transformers.min.js","https://esm.sh/@huggingface/transformers@4.3.2"];
+const WORKER_SRC=`
+const URLS=${JSON.stringify(TJS_URLS)},ID=${JSON.stringify(CLIP_ID)};
+let ENC=null,LOADING=null;
+async function imp(){let err;for(const u of URLS){try{postMessage({t:"st",s:"lib",u});return await import(u)}catch(e){err=e}}throw err||new Error("khong tai duoc thu vien AI")}
+function load(){return LOADING||(LOADING=(async()=>{const T=await imp();T.env.allowLocalModels=false;
+ const prog=p=>{if(p.status==="progress"&&p.total)postMessage({t:"prog",f:p.file,l:p.loaded,n:p.total})};
+ postMessage({t:"st",s:"model"});
+ const proc=await T.AutoProcessor.from_pretrained(ID);
+ const model=await T.CLIPVisionModelWithProjection.from_pretrained(ID,{dtype:"q8",device:"wasm",progress_callback:prog});
+ return ENC={T,proc,model}})().catch(e=>{LOADING=null;throw e}))}
+onmessage=async e=>{const {id,blob,warm}=e.data;
+ try{const {T,proc,model}=await load();if(warm){postMessage({t:"ready",id});return}
+  postMessage({t:"st",s:"run",id});const img=await T.RawImage.fromBlob(blob);
+  const {image_embeds}=await model(await proc(img));postMessage({t:"done",id,v:Float32Array.from(image_embeds.data)})}
+ catch(err){postMessage({t:"err",id,m:String(err&&err.message||err)})}};`;
+let WK=null,WREQ=0,WCB={},WPROG={},WLAST=0;
+function worker(){
+ if(WK)return WK;
+ WK=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:"text/javascript"})),{type:"module"});
+ WK.onmessage=e=>{const d=e.data;WLAST=Date.now();
+  if(d.t==="prog"){WPROG[d.f]=[d.l,d.n];const [l,n]=Object.values(WPROG).reduce((a,x)=>[a[0]+x[0],a[1]+x[1]],[0,0]);
+   ST.ai=`Tải bộ AI lần đầu (${Math.round(n/1048576)} MB): <b>${Math.round(l*100/n)}%</b>`;showST()}
+  else if(d.t==="st"){ST.ai=d.s==="lib"?"Đang tải thư viện AI…":d.s==="model"?"Đang tải bộ AI…":"Đang phân tích ảnh…";showST()}
+  else if(WCB[d.id]){const cb=WCB[d.id];if(d.t==="done"||d.t==="ready"||d.t==="err"){delete WCB[d.id];cb(d)}}};
+ WK.onerror=e=>{console.error(e);Object.values(WCB).forEach(cb=>cb({t:"err",m:"Trình duyệt không chạy được bộ AI ("+(e.message||"worker")+")"}));WCB={};WK=null};
+ return WK}
+function askWorker(msg){return new Promise(res=>{const id=++WREQ;WCB[id]=res;WLAST=Date.now();worker().postMessage({...msg,id})})}
+// thu nho anh truoc khi phan tich (anh chup dien thoai 12-50 MP rat nang); bao loi ro neu dinh dang khong ho tro (HEIC...)
+async function shrink(blob){
+ let bmp;try{bmp=await createImageBitmap(blob)}catch(e){throw new Error("Không đọc được ảnh này (định dạng "+(blob.type||"?")+"). Hãy dùng ảnh JPG/PNG/WebP hoặc chụp màn hình rồi dán vào (Ctrl+V).")}
+ const s=Math.min(1,448/Math.min(bmp.width,bmp.height)),w=Math.max(1,Math.round(bmp.width*s)),h=Math.max(1,Math.round(bmp.height*s));
+ const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);bmp.close&&bmp.close();
+ return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error("Không xử lý được ảnh")),"image/jpeg",0.95))}
+// trang thai hien trong hop thoai (kem dong ho de biet khong bi treo)
+let ST={},STT=null,ST0=0;
+function showST(){const el=$("#imgst");const sec=Math.round((Date.now()-ST0)/1000);
+ el.innerHTML=[ST.ai,ST.lib,ST.msg].filter(Boolean).map(x=>"• "+x).join("<br>")+`<br><span style="opacity:.7">⏱ ${sec} giây</span>`}
+function stStart(){ST={};ST0=Date.now();clearInterval(STT);STT=setInterval(showST,1000);showST()}
+function stStop(){clearInterval(STT);STT=null}
+let BUSY=false;
 async function searchImage(blob){
- const st=t=>$("#imgst").innerHTML=t;
  $("#imgdlg").classList.add("on");
- if(!/^image\//.test(blob.type||"image/"))return st("File này không phải ảnh.");
+ if(BUSY)return;
+ if(blob.type&&!/^image\//.test(blob.type)){$("#imgst").innerHTML="File này không phải ảnh.";return}
+ BUSY=true;stStart();
  try{
-  st("Đang chuẩn bị…");
-  const prep=ensureAll();
-  const {T,proc,model}=await encoder(st);
-  st("Đang phân tích ảnh…");
-  const img=await T.RawImage.fromBlob(blob);
-  const {image_embeds}=await model(await proc(img));
-  const q=Float32Array.from(image_embeds.data);let n=0;for(const x of q)n+=x*x;n=Math.sqrt(n)||1;for(let k=0;k<q.length;k++)q[k]/=n;
-  st("Đang so với thư viện…");await prep;
-  const url=URL.createObjectURL(blob);
-  $("#imgdlg").classList.remove("on");
-  showSim("Kết quả tìm theo ảnh",url,nearest(q,null));
- }catch(e){console.error(e);st("Không tìm được: "+esc(e&&e.message||e)+"<br>Thử lại hoặc dùng trình duyệt Chrome/Edge mới.")}}
-$("#imgbtn").onclick=()=>{$("#imgst").innerHTML='Tìm trong cả thư viện của bạn và usdz-gallery. Nếu không có đúng model, sẽ hiện các model giống nhất.<br>Ảnh chỉ được xử lý trên máy bạn, không gửi đi đâu.';$("#imgdlg").classList.add("on")};
+  ST.lib="Đang tải dữ liệu thư viện…";
+  const prep=ensureAll().then(()=>{ST.lib=`Dữ liệu thư viện: sẵn sàng${EXT_FAIL?" (usdz-gallery tạm không tải được — chỉ tìm trong kho của bạn)":""}`;showST()});
+  prep.catch(()=>{});
+  const small=await shrink(blob);
+  // canh bao neu bo AI khong co tien trien qua 90 giay (mang chan CDN / huggingface)
+  const watchdog=new Promise((_,rej)=>{const t=setInterval(()=>{if(!BUSY){clearInterval(t);return}
+   if(Date.now()-WLAST>90000){clearInterval(t);rej(new Error("Tải bộ AI quá lâu, không thấy tiến triển. Kiểm tra mạng rồi thử lại (lần sau sẽ nhanh hơn vì phần đã tải được giữ lại)."))}},3000)});
+  const r=await Promise.race([askWorker({blob:small}),watchdog]);
+  if(r.t==="err")throw new Error(r.m);
+  const q=r.v;let n=0;for(const x of q)n+=x*x;n=Math.sqrt(n)||1;for(let k=0;k<q.length;k++)q[k]/=n;
+  ST.ai="Phân tích ảnh: xong";ST.msg="Đang so với thư viện…";showST();
+  await prep;
+  const list=nearest(q,null);
+  stStop();$("#imgdlg").classList.remove("on");
+  showSim("Kết quả tìm theo ảnh",URL.createObjectURL(small),list);
+ }catch(e){console.error(e);stStop();
+  $("#imgst").innerHTML="<b style='color:#f0716a'>Không tìm được:</b> "+esc(e&&e.message||e)+"<br>Bạn có thể thử lại, hoặc dùng Chrome / Edge / Cốc Cốc bản mới."}
+ finally{BUSY=false}}
+$("#imgbtn").onclick=()=>{$("#imgst").innerHTML='Tìm trong cả thư viện của bạn và usdz-gallery. Nếu không có đúng model, sẽ hiện các model giống nhất.<br>Ảnh chỉ được xử lý trên máy bạn, không gửi đi đâu.';$("#imgdlg").classList.add("on");
+ // chuan bi san khi mo hop thoai: tai bo AI + du lieu trong luc nguoi dung chon anh
+ ensureAll().catch(()=>{});askWorker({warm:true}).catch(()=>{})};
 $("#imgx").onclick=()=>$("#imgdlg").classList.remove("on");
 $("#imgdlg").addEventListener("click",e=>{if(e.target.id==="imgdlg")$("#imgdlg").classList.remove("on")});
 $("#imgf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)searchImage(f)};
