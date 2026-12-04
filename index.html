@@ -83,8 +83,11 @@ mark{background:#5b4a1f;color:#ffd35b;border-radius:2px}
 #strip>*{width:84px;height:63px;flex:none;border-radius:6px;object-fit:cover;cursor:pointer;opacity:.55;border:2px solid transparent;background:var(--card2)}
 #strip>.cur{opacity:1;border-color:var(--acc)}
 #strip>*:hover{opacity:1}
-#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
-#gate input{background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:10px;padding:11px 14px;font-size:15px;width:260px;outline:none}
+.srcs{display:flex;gap:6px;padding:0 4px 4px}
+.srcs button{flex:1;padding:7px 6px;font-size:12.5px}
+#xgate p{color:var(--mut);max-width:420px;text-align:center;font-size:13px}
+#xgate,#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#xgate input,#gate input{background:var(--card2);border:1px solid var(--bd);color:var(--fg);border-radius:10px;padding:11px 14px;font-size:15px;width:260px;outline:none}
 #gerr{color:#f0716a;font-size:12.5px;min-height:16px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--acc);color:#1a1205;padding:7px 16px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:30}
 @media(max-width:820px){#app{grid-template-columns:1fr}aside{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);height:100vh}
@@ -99,9 +102,17 @@ mark{background:#5b4a1f;color:#ffd35b;border-radius:2px}
  <input id="pw" type="password" placeholder="Mật khẩu" autocomplete="current-password">
  <button class="pri" id="go">Vào</button><div id="gerr"></div>
 </div>
+<div id="xgate" style="display:none">
+ <h2>📚 usdz-gallery</h2>
+ <p>Thư viện này của <b>hoangduong314</b> và có mật khẩu riêng. Nhập đúng mật khẩu của trang đó để xem tại đây
+  (dữ liệu được đọc trực tiếp từ trang của họ, không lưu sang trang này).</p>
+ <input id="xpw" type="password" placeholder="Mật khẩu usdz-gallery" autocomplete="off">
+ <div style="display:flex;gap:8px"><button id="xback">← Quay lại</button><button class="pri" id="xgo">Vào</button></div><div id="xerr" style="color:#f0716a;font-size:12.5px;min-height:16px"></div>
+</div>
 <div id="app">
  <aside id="side">
   <h1>🗂 Thư viện 3D <button id="closeside" style="margin-left:auto;display:none">✕</button></h1>
+  <div class="srcs"><button data-src="mine" class="on">🗂 Của tôi</button><button data-src="ext">📚 usdz-gallery</button></div>
   <h3>⭐ Dự án của tôi<span class="sp"></span><button id="pnew" title="Tạo dự án mới">+ Mới</button><button id="pimp" title="Mở file dự án đã lưu">📂</button></h3>
   <div id="prjs"></div>
   <div class="hint">Bấm ☆ trên ảnh để thêm model vào dự án đang chọn (dấu ●).</div>
@@ -158,8 +169,11 @@ const fold = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "
 function toast(t){const e=$("#toast");e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2200)}
 const human = b => b<1048576 ? Math.max(1,Math.round(b/1024))+" KB" : b<1073741824 ? (b/1048576).toFixed(1)+" MB" : (b/1073741824).toFixed(2)+" GB";
 const dayStr = d => d ? new Date(d*86400000).toLocaleDateString("vi-VN") : "";
-const thumb = m => m.thumb ? `t/${m.id}.webp` : "";
+const thumb = m => m.turl || (m.thumb ? `t/${m.id}.webp` : "");
 const link = id => `https://t.me/c/${CH}/${id}`;
+const sz = m => m.sizeStr || (m.bytes ? human(m.bytes) : "");
+const ds = m => m.dateStr || dayStr(m.day);
+const dot = a => a.filter(Boolean).join(" · ");
 
 // ---------- du an / yeu thich (luu tren may nay) ----------
 const PK = "tv3d_proj";
@@ -182,7 +196,7 @@ function prjAction(a){const n=VIEWP;
  if(a==="use"){P.cur=n;saveP();drawPrjs();draw();return}
  if(a==="close"){VIEWP=null;drawPrjs();render();return}
  const ms=P.list[n].map(id=>BYID[id]).filter(Boolean);
- if(a==="copy"){const t=`Dự án: ${n} (${ms.length} model)\n\n`+ms.map((m,i)=>`${i+1}. ${m.name} — ${CATS[m.cat]} — ${human(m.bytes)}\n   ${m.msgs.length?m.msgs.map(link).join("\n   "):"(chưa có link)"}`).join("\n");
+ if(a==="copy"){const t=`Dự án: ${n} (${ms.length} model)\n\n`+ms.map((m,i)=>`${i+1}. ${dot([m.name,m.catName,sz(m)])}\n   ${m.url?m.url:m.msgs.length?m.msgs.map(link).join("\n   "):"(chưa có link)"}`).join("\n");
   navigator.clipboard.writeText(t).then(()=>toast("Đã copy danh sách"));return}
  if(a==="save"){const b=new Blob([JSON.stringify({du_an:n,model:P.list[n],ten:ms.map(m=>m.name)},null,1)],{type:"application/json"});
   const u=URL.createObjectURL(b);const x=document.createElement("a");x.href=u;x.download=`du-an-${n}.json`;x.click();setTimeout(()=>URL.revokeObjectURL(u),2000);return}
@@ -200,20 +214,21 @@ $("#pfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
 
 // ---------- hien thi ----------
 function dlHTML(m, big){
+  if(m.url) return `<a class="btn dl" href="${esc(m.url)}" target="_blank" rel="noopener">⬇ Tải (Telegram)</a>`;
   if(!m.msgs.length) return `<a class="btn dl" href="https://t.me/c/${CH}/1" target="_blank">⬇ Mở kênh</a>`;
   if(m.msgs.length===1) return `<a class="btn dl" href="${link(m.msgs[0])}" target="_blank">⬇ Tải (Telegram)</a>`;
   return m.msgs.map((id,i)=>`<a class="btn dl" href="${link(id)}" target="_blank">⬇ Phần ${i+1}${big?'/'+m.msgs.length:''}</a>`).join("");
 }
 function hl(t){let h=esc(t);Q.filter(x=>x.length>1).forEach(x=>{h=h.replace(new RegExp("("+x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"),"<mark>$1</mark>")});return h}
-function card(m,i){return `<div class="card"><div class="th" data-i="${i}">${m.thumb?`<img loading="lazy" src="${thumb(m)}" alt="">`:`<span class="noimg">📦</span>`}</div>
+function card(m,i){return `<div class="card"><div class="th" data-i="${i}">${m.thumb?`<img loading="lazy" src="${esc(thumb(m))}" alt="" onerror="this.outerHTML='<span class=noimg>📦</span>'">`:`<span class="noimg">📦</span>`}</div>
  <span class="star${inCur(m)?" on":""}" data-s="${i}" title="Thêm / bỏ khỏi dự án đang chọn">${inCur(m)?"★":"☆"}</span>
- <div class="bd"><div class="nm">${hl(m.name)}</div><div class="mt" title="${esc(CATS[m.cat])}">${esc(CATS[m.cat])}</div><div class="mt">${human(m.bytes)}${m.msgs.length>1?' · '+m.msgs.length+' phần':''}${m.day?' · '+dayStr(m.day):''}</div>
+ <div class="bd"><div class="nm">${hl(m.name)}</div><div class="mt" title="${esc(CATS[m.cat])}">${esc(CATS[m.cat])}</div><div class="mt">${esc(dot([m.meta,sz(m),m.msgs.length>1?m.msgs.length+' phần':'',ds(m)]))}</div>
  <div class="acts">${m.msgs.length>1?`<span class="btn dl" data-i="${i}">⬇ ${m.msgs.length} phần</span>`:dlHTML(m)}</div></div></div>`}
 function draw(){$("#grid").innerHTML=FIL.slice(0,SHOWN).map((m,i)=>card(m,i)).join("");
  $("#empty").style.display=FIL.length?"none":"block";
  $("#more").textContent=SHOWN<FIL.length?`Đang hiện ${SHOWN}/${FIL.length} — cuộn để xem thêm`:""}
 const SORTS={
- new:(a,b)=>(b.day-a.day)||((b.msgs[0]||0)-(a.msgs[0]||0)),
+ new:(a,b)=>(b.day-a.day)||(a.ord-b.ord),
  name:(a,b)=>a.name.localeCompare(b.name,"vi",{numeric:true}),
  big:(a,b)=>b.bytes-a.bytes, small:(a,b)=>a.bytes-b.bytes};
 function render(top=true){
@@ -247,11 +262,11 @@ function setCat(c){if(c&&!CATS.includes(c)){CATS.push(c)}CAT=c?CATS.indexOf(c):-
 function lbOpen(i){if(!FIL.length)return;LBI=i;$("#lb").classList.add("on");document.body.style.overflow="hidden";lbShow()}
 function lbShow(){const m=FIL[LBI];if(!m)return;$("#lbpos").textContent=`${LBI+1} / ${FIL.length}`;$("#lbcat").textContent=CATS[m.cat];
  $("#lbimg").src=thumb(m);$("#lbimg").style.visibility=m.thumb?"visible":"hidden";$("#lbname").textContent=m.name;
- $("#lbmeta").textContent=`${CATS[m.cat]} · ${human(m.bytes)}${m.day?" · thêm ngày "+dayStr(m.day):""}`;$("#lbdl").innerHTML=dlHTML(m,true);
+ $("#lbmeta").textContent=dot([CATS[m.cat],m.meta,sz(m),ds(m)?"thêm ngày "+ds(m):""]);$("#lbdl").innerHTML=dlHTML(m,true);
  $("#lbtags").innerHTML=m.tags.map(i=>`<span class="chip" data-t="${i}">${esc(TAGS[i][1])}</span>`).join("");
  $("#lbstar").textContent=inCur(m)?`★ Bỏ khỏi "${P.cur}"`:`☆ Thêm vào "${P.cur}"`;
  const a=Math.max(0,Math.min(LBI-7,FIL.length-15)),b=Math.min(FIL.length,a+15);
- $("#strip").innerHTML=FIL.slice(a,b).map((x,j)=>x.thumb?`<img src="${thumb(x)}" data-k="${a+j}" class="${a+j===LBI?"cur":""}" alt="">`:`<div data-k="${a+j}" class="${a+j===LBI?"cur":""}"></div>`).join("");
+ $("#strip").innerHTML=FIL.slice(a,b).map((x,j)=>x.thumb?`<img src="${esc(thumb(x))}" data-k="${a+j}" class="${a+j===LBI?"cur":""}" alt="">`:`<div data-k="${a+j}" class="${a+j===LBI?"cur":""}"></div>`).join("");
  const c=$("#strip .cur");if(c)c.scrollIntoView({block:"nearest",inline:"center"});
  [1,2,-1].forEach(d=>{const n=FIL[LBI+d];if(n&&n.thumb)new Image().src=thumb(n)})}
 function lbGo(d){LBI=Math.max(0,Math.min(FIL.length-1,LBI+d));lbShow()}
@@ -284,13 +299,59 @@ $("#sort").addEventListener("change",()=>{localStorage.setItem("tv3d_sort",$("#s
 $("#menu").onclick=()=>{$("#side").classList.add("on");$("#closeside").style.display="inline-block"};
 $("#closeside").onclick=()=>$("#side").classList.remove("on");
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&SHOWN<FIL.length){SHOWN=Math.min(SHOWN+CHUNK,FIL.length);draw()}},{rootMargin:"900px"}).observe($("#more"));
+// ---------- nguon du lieu: thu vien cua toi / usdz-gallery ----------
+const DS = {mine:null, ext:null};
+let SRC = "mine";
+function useDS(k){SRC=k;({M,CATS,TAGS}=DS[k]);CAT=-1;SEL.clear();VIEWP=null;
+ document.querySelectorAll(".srcs button").forEach(b=>b.classList.toggle("on",b.dataset.src===k));
+ $("#q").placeholder=k==="ext"?"Tìm trong usdz-gallery (tên, #tag, kênh)…":"Tìm theo tên / mã model, danh mục…";
+ drawPrjs();drawCats();render()}
+function finish(m){m.catName=CATS_OF(m);m.hay=fold(dot([m.name,m.catName,m.meta,m.tags.map(i=>m._T[i][1]).join(" ")]));BYID[m.id]=m;return m}
+const CATS_OF=m=>m._C[m.cat];
+
+// --- usdz-gallery (cua hoangduong314): GIU NGUYEN MAT KHAU CUA HO, doc truc tiep tu trang cua ho, khong luu lai ---
+const XBASE = "https://hoangduong314.github.io/usdz-gallery/";
+const XKEY = "tv3d_ext_ok";
+async function xHash(){const h=await(await fetch(XBASE+"?cb="+Date.now(),{cache:"no-store"})).text();
+ const r=/const\s+HASH\s*=\s*["']([0-9a-f]{64})["']/.exec(h);if(!r)throw new Error("khong doc duoc trang");return r[1]}
+async function openExt(){
+ if(DS.ext){useDS("ext");return}
+ let hash;try{hash=await xHash()}catch(e){toast("Không kết nối được usdz-gallery");return}
+ if(localStorage.getItem(XKEY)===hash){loadExt();return}
+ $("#xgate").style.display="flex";$("#xerr").textContent="";$("#xpw").value="";$("#xpw").focus();
+ $("#xgo").onclick=async()=>{if(await sha($("#xpw").value)===hash){localStorage.setItem(XKEY,hash);$("#xgate").style.display="none";loadExt()}
+  else $("#xerr").textContent="Sai mật khẩu"}}
+$("#xpw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#xgo").click()});
+$("#xback").onclick=()=>{$("#xgate").style.display="none"};
+async function loadExt(){
+ $("#count").textContent="đang tải usdz-gallery…";
+ try{const d=await(await fetch(XBASE+"gallery.json?cb="+Date.now(),{cache:"no-store"})).json();
+  const ents=d.entries||[],CHN=d.channels||{},LB=d.tab_labels||{};
+  const C=[],ci={},cat=s=>ci[s]??(ci[s]=C.push(s)-1);
+  const tc={};ents.forEach(e=>(e.tags||[]).forEach(t=>tc[t]=(tc[t]||0)+1));
+  const T=Object.entries(tc).filter(([t,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,120).map(([t])=>["Thẻ",t.startsWith("#")?t:"#"+t]);
+  const ti={};T.forEach((t,i)=>ti[t[1]]=i);
+  const M2=ents.map((e,i)=>{const ch=e.ch||"";const mine=ch==="hd_usdz";
+   const grp=mine?"Kho chính · "+(CHN[ch]||ch):(LB.ext||"Kênh ngoài");
+   const msg=String(e.id||"").includes(":")?String(e.id).split(":")[1]:(e.glb_msg||"");
+   const url=e.url||(ch&&msg?`https://t.me/${ch}/${msg}`:"");
+   const tags=(e.tags||[]).map(t=>ti[t.startsWith("#")?t:"#"+t]).filter(x=>x!==undefined);
+   const m={id:"x:"+(e.id||i),cat:cat(mine?grp:grp+"/"+(CHN[ch]||ch||"khác")),name:e.name||"(không tên)",bytes:0,
+    sizeStr:e.size||"",...(()=>{try{const u=new URL(e.thumb,XBASE).href;return /^https?:/.test(u)&&e.thumb?{thumb:true,turl:u}:{thumb:false,turl:""}}catch(_){return{thumb:false,turl:""}}})(),msgs:[],url:/^https:\/\/t\.me\//.test(url)?url:"",
+    day:0,ord:i,dateStr:e.date||"",meta:e.meta||"",tags,_C:C,_T:T};return m});
+  DS.ext={M:M2,CATS:C,TAGS:T};M2.forEach(finish);useDS("ext");
+  toast(`Đã tải ${M2.length.toLocaleString("vi")} mục từ usdz-gallery`);
+ }catch(e){console.error(e);toast("Không tải được dữ liệu usdz-gallery");$("#count").textContent="Lỗi tải usdz-gallery";}}
+document.querySelectorAll(".srcs button").forEach(b=>b.onclick=()=>{$("#side").classList.remove("on");b.dataset.src==="ext"?openExt():useDS("mine")});
+
 async function boot(){
  try{const d=await(await fetch("gallery.json?v="+Date.now())).json();
-  CATS=d.cats;CH=d.channel;TAGS=d.tags||[];
-  M=d.models.map(r=>{const m={id:r[0],cat:r[1],name:r[2],bytes:+r[3]||0,thumb:!!r[4],msgs:r[5]||[],day:r[6]||0,tags:r[7]||[]};
-   m.hay=fold(m.name+" "+CATS[m.cat]+" "+m.tags.map(i=>TAGS[i][1]).join(" "));BYID[m.id]=m;return m});
+  const C=d.cats,T=d.tags||[];CH=d.channel;
+  const M1=d.models.map(r=>({id:r[0],cat:r[1],name:r[2],bytes:+r[3]||0,thumb:!!r[4],msgs:r[5]||[],day:r[6]||0,
+   ord:-((r[5]||[])[0]||0),tags:r[7]||[],_C:C,_T:T}));
+  DS.mine={M:M1,CATS:C,TAGS:T};M1.forEach(finish);
   const s=localStorage.getItem("tv3d_sort");if(s&&$(`#sort option[value="${s}"]`))$("#sort").value=s;
-  drawPrjs();drawCats();render();
+  useDS("mine");
  }catch(e){$("#count").textContent="Lỗi tải dữ liệu";console.error(e)}}
 async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 if(!HASH||localStorage.getItem("tv3d_ok")===HASH){boot()}else{
