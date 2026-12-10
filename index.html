@@ -369,7 +369,7 @@ const CATS_OF=m=>m._C[m.cat];
 const XBASE = "https://hoangduong314.github.io/usdz-gallery/";
 async function openExt(){if(DS.ext){useDS("ext");return}loadExt()}
 async function loadExt(sw=true){
- $("#count").textContent="đang tải usdz-gallery…";
+ if(sw)$("#count").textContent="đang tải usdz-gallery…";DG("usdz: tải dữ liệu");
  try{const d=await(await fetch(XBASE+"gallery.json?cb="+Date.now(),{cache:"no-store"})).json();
   const ents=d.entries||[],CHN=d.channels||{},LB=d.tab_labels||{};
   const C=[],ci={},cat=s=>ci[s]??(ci[s]=C.push(s)-1);
@@ -384,7 +384,7 @@ async function loadExt(sw=true){
    const m={id:"x:"+(e.id||i),cat:cat(mine?grp:grp+"/"+(CHN[ch]||ch||"khác")),name:e.name||"(không tên)",bytes:0,
     sizeStr:e.size||"",...(()=>{try{const u=new URL(e.thumb,XBASE).href;return /^https?:/.test(u)&&e.thumb?{thumb:true,turl:u}:{thumb:false,turl:""}}catch(_){return{thumb:false,turl:""}}})(),msgs:[],url:/^https:\/\/t\.me\//.test(url)?url:"",
     day:0,ord:i,dateStr:e.date||"",meta:e.meta||"",tags,_C:C,_T:T};return m});
-  M2.forEach(m=>m.src="ext");DS.ext={M:M2,CATS:C,TAGS:T};M2.forEach(finish);if(!sw)return;useDS("ext");
+  DG("usdz: xử lý "+M2.length+" mục");M2.forEach(m=>m.src="ext");DS.ext={M:M2,CATS:C,TAGS:T};M2.forEach(finish);DG("usdz: xong");if(!sw)return;useDS("ext");
   toast(`Đã tải ${M2.length.toLocaleString("vi")} mục từ usdz-gallery`);
  }catch(e){console.error(e);toast("Không tải được dữ liệu usdz-gallery");$("#count").textContent="Lỗi tải usdz-gallery";}}
 document.querySelectorAll(".srcs button").forEach(b=>b.onclick=()=>{$("#side").classList.remove("on");b.dataset.src==="ext"?openExt():useDS("mine")});
@@ -394,11 +394,16 @@ document.querySelectorAll(".srcs button").forEach(b=>b.onclick=()=>{$("#side").c
 const CLIP_ID = "Xenova/clip-vit-base-patch32";
 const TJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 const EMB = {};
+// ghi lai buoc dang chay cua tim-theo-anh; neu trang bi treo, lan mo sau se bao buoc bi ket
+let DGON=false;
+function DG(step){if(!DGON)return;try{const o=JSON.parse(localStorage.getItem("tv3d_diag")||"{}");o.steps=(o.steps||[]).concat([[Math.round(performance.now()-o.p0),step]]).slice(-25);localStorage.setItem("tv3d_diag",JSON.stringify(o))}catch(_){}}
+function DGstart(){DGON=true;localStorage.setItem("tv3d_diag",JSON.stringify({at:new Date().toLocaleString("vi"),ua:navigator.userAgent.slice(-60),p0:performance.now(),steps:[]}))}
+function DGend(){DGON=false;localStorage.removeItem("tv3d_diag")}
 async function loadEmb(name){
  if(EMB[name])return EMB[name];
- const [j,b]=await Promise.all([fetch(`emb/${name}.json?v=${VER}`).then(r=>{if(!r.ok)throw 0;return r.json()}),
+ DG("emb "+name+": tải");const [j,b]=await Promise.all([fetch(`emb/${name}.json?v=${VER}`).then(r=>{if(!r.ok)throw 0;return r.json()}),
   fetch(`emb/${name}.bin?v=${VER}`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
- return EMB[name]={ids:j.ids,dim:j.dim,vec:new Int8Array(b),row:new Map(j.ids.map((id,i)=>[id,i]))}}
+ const E={ids:j.ids,dim:j.dim,vec:new Int8Array(b),row:new Map(j.ids.map((id,i)=>[id,i]))};DG("emb "+name+": xong");return EMB[name]=E}
 const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
 let EXT_FAIL=false;
 async function ensureAll(){
@@ -462,7 +467,7 @@ function worker(){
  WK.onmessage=e=>{const d=e.data;WLAST=Date.now();
   if(d.t==="prog"){WPROG[d.f]=[d.l,d.n];const [l,n]=Object.values(WPROG).reduce((a,x)=>[a[0]+x[0],a[1]+x[1]],[0,0]);
    ST.ai=`Tải bộ AI lần đầu (${Math.round(n/1048576)} MB): <b>${Math.round(l*100/n)}%</b>`;showST()}
-  else if(d.t==="st"){ST.ai=d.s==="lib"?"Đang tải thư viện AI…":d.s==="model"?"Đang tải bộ AI…":"Đang phân tích ảnh…";showST()}
+  else if(d.t==="st"){DG("AI: "+d.s);ST.ai=d.s==="lib"?"Đang tải thư viện AI…":d.s==="model"?"Đang tải bộ AI…":"Đang phân tích ảnh…";showST()}
   else if(WCB[d.id]){const cb=WCB[d.id];if(d.t==="done"||d.t==="ready"||d.t==="err"){delete WCB[d.id];cb(d)}}};
  WK.onerror=e=>{console.error(e);Object.values(WCB).forEach(cb=>cb({t:"err",m:"Trình duyệt không chạy được bộ AI ("+(e.message||"worker")+")"}));WCB={};WK=null};
  return WK}
@@ -484,6 +489,7 @@ async function searchImage(blob){
  $("#imgdlg").classList.add("on");
  // anh moi luon thay anh cu (khong bo qua lan dan sau khi lan truoc chua xong)
  const my=++RUN,live=()=>my===RUN;
+ DGstart();DG("nhận ảnh "+(blob.type||"?")+" "+Math.round(blob.size/1024)+" KB");
  if(blob.type&&!/^image\//.test(blob.type)){$("#imgst").innerHTML="File này không phải ảnh.";return}
  stStart();
  try{
@@ -491,19 +497,19 @@ async function searchImage(blob){
   const prep=ensureAll().then(()=>{if(!live())return;ST.lib=`Dữ liệu thư viện: sẵn sàng${EXT_FAIL?" (usdz-gallery tạm không tải được — chỉ tìm trong kho của bạn)":""}`;showST()});
   prep.catch(()=>{});
   ST.msg="Đang đọc ảnh…";showST();
-  const small=await shrink(blob);if(!live())return;ST.msg="";
+  const small=await shrink(blob);if(!live())return;ST.msg="";DG("thu nhỏ ảnh: xong");
   // canh bao neu bo AI khong co tien trien qua 90 giay (mang chan CDN / huggingface)
   const watchdog=new Promise((_,rej)=>{const t=setInterval(()=>{if(!live()){clearInterval(t);return}
    if(Date.now()-WLAST>90000){clearInterval(t);rej(new Error("Tải bộ AI quá lâu, không thấy tiến triển. Kiểm tra mạng rồi thử lại (lần sau sẽ nhanh hơn vì phần đã tải được giữ lại)."))}},3000)});
   const r=await Promise.race([askWorker({blob:small}),watchdog]);
-  if(!live())return;if(r.t==="err")throw new Error(r.m);
+  if(!live())return;DG("bộ AI trả kết quả: "+r.t);if(r.t==="err")throw new Error(r.m);
   const q=r.v;let n=0;for(const x of q)n+=x*x;n=Math.sqrt(n)||1;for(let k=0;k<q.length;k++)q[k]/=n;
   ST.ai="Phân tích ảnh: xong";ST.msg="Đang so với thư viện…";showST();
-  await prep;if(!live())return;
-  const list=nearest(q,null);
+  await prep;if(!live())return;DG("so sánh");
+  const list=nearest(q,null);DG("hiện kết quả");
   stStop();$("#imgdlg").classList.remove("on");
-  showSim("Kết quả tìm theo ảnh",URL.createObjectURL(small),list);
- }catch(e){console.error(e);if(!live())return;stStop();
+  showSim("Kết quả tìm theo ảnh",URL.createObjectURL(small),list);DGend();
+ }catch(e){console.error(e);if(!live())return;DGend();stStop();
   $("#imgst").innerHTML="<b style='color:#f0716a'>Không tìm được:</b> "+esc(e&&e.message||e)+"<br>Bạn có thể thử lại, hoặc dùng Chrome / Edge / Cốc Cốc bản mới."}}
 $("#imgbtn").onclick=()=>{$("#imgst").innerHTML='Tìm trong cả thư viện của bạn và usdz-gallery. Nếu không có đúng model, sẽ hiện các model giống nhất.<br>Ảnh chỉ được xử lý trên máy bạn, không gửi đi đâu.';$("#imgdlg").classList.add("on");
  // chuan bi san khi mo hop thoai: tai bo AI + du lieu trong luc nguoi dung chon anh
@@ -537,6 +543,9 @@ document.addEventListener("click",e=>{
  if(e.target.closest("[data-simx]")){SIM=null;render()}});
 
 async function boot(){
+ try{const g=JSON.parse(localStorage.getItem("tv3d_diag")||"null");if(g){localStorage.removeItem("tv3d_diag");
+  const last=(g.steps||[]).slice(-6).map(x=>`${(x[0]/1000).toFixed(1)}s: ${x[1]}`).join("<br>");
+  $("#imgst").innerHTML=`<b style='color:#f0716a'>Lần tìm ảnh trước (${esc(g.at)}) bị dừng giữa chừng.</b> Hãy chụp màn hình khung này gửi cho người quản lý trang:<br><span style='font-size:12px;opacity:.85'>${last}<br>${esc(g.ua)}</span>`;$("#imgdlg").classList.add("on")}}catch(_){}
  try{const d=await(await fetch("gallery.json?v="+Date.now())).json();
   const C=d.cats,T=d.tags||[];CH=d.channel;
   VER=d.updated||0;const M1=d.models.map(r=>({src:"mine",id:r[0],cat:r[1],name:r[2],bytes:+r[3]||0,thumb:!!r[4],msgs:r[5]||[],day:r[6]||0,
