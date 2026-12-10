@@ -256,6 +256,8 @@ function card(m,i){return `<div class="card"><div class="th" data-i="${i}">${m.t
  <div class="acts">${m.msgs.length>1?`<span class="btn dl" data-i="${i}">⬇ ${m.msgs.length} phần</span>`:dlHTML(m)}${m.thumb?`<span class="btn sim" data-sim="${i}" title="Tìm model tương tự">≈</span>`:""}</div></div></div>`}
 function draw(){$("#grid").innerHTML=FIL.slice(0,SHOWN).map((m,i)=>card(m,i)).join("");
  $("#empty").style.display=FIL.length?"none":"block";
+ if(!FIL.length){const e=$("#empty");if($("#onlyimg").checked){e.innerHTML='Không có model nào có ảnh preview khớp bộ lọc (model không có ảnh đang bị ẩn).<br><button class="btn" id="showall" style="margin-top:10px">Hiện cả model không có ảnh</button>';
+  $("#showall").onclick=()=>{$("#onlyimg").checked=false;render()}}else e.textContent="Không có model nào khớp bộ lọc."}
  $("#more").textContent=SHOWN<FIL.length?`Đang hiện ${SHOWN}/${FIL.length} — cuộn để xem thêm`:""}
 const SORTS={
  new:(a,b)=>(b.day-a.day)||(a.ord-b.ord),
