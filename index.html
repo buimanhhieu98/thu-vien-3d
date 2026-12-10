@@ -479,31 +479,32 @@ function showST(){const el=$("#imgst");const sec=Math.round((Date.now()-ST0)/100
  el.innerHTML=[ST.ai,ST.lib,ST.msg].filter(Boolean).map(x=>"• "+x).join("<br>")+`<br><span style="opacity:.7">⏱ ${sec} giây</span>`}
 function stStart(){ST={};ST0=Date.now();clearInterval(STT);STT=setInterval(showST,1000);showST()}
 function stStop(){clearInterval(STT);STT=null}
-let BUSY=false;
+let RUN=0;
 async function searchImage(blob){
  $("#imgdlg").classList.add("on");
- if(BUSY)return;
+ // anh moi luon thay anh cu (khong bo qua lan dan sau khi lan truoc chua xong)
+ const my=++RUN,live=()=>my===RUN;
  if(blob.type&&!/^image\//.test(blob.type)){$("#imgst").innerHTML="File này không phải ảnh.";return}
- BUSY=true;stStart();
+ stStart();
  try{
   ST.lib="Đang tải dữ liệu thư viện…";
-  const prep=ensureAll().then(()=>{ST.lib=`Dữ liệu thư viện: sẵn sàng${EXT_FAIL?" (usdz-gallery tạm không tải được — chỉ tìm trong kho của bạn)":""}`;showST()});
+  const prep=ensureAll().then(()=>{if(!live())return;ST.lib=`Dữ liệu thư viện: sẵn sàng${EXT_FAIL?" (usdz-gallery tạm không tải được — chỉ tìm trong kho của bạn)":""}`;showST()});
   prep.catch(()=>{});
-  const small=await shrink(blob);
+  ST.msg="Đang đọc ảnh…";showST();
+  const small=await shrink(blob);if(!live())return;ST.msg="";
   // canh bao neu bo AI khong co tien trien qua 90 giay (mang chan CDN / huggingface)
-  const watchdog=new Promise((_,rej)=>{const t=setInterval(()=>{if(!BUSY){clearInterval(t);return}
+  const watchdog=new Promise((_,rej)=>{const t=setInterval(()=>{if(!live()){clearInterval(t);return}
    if(Date.now()-WLAST>90000){clearInterval(t);rej(new Error("Tải bộ AI quá lâu, không thấy tiến triển. Kiểm tra mạng rồi thử lại (lần sau sẽ nhanh hơn vì phần đã tải được giữ lại)."))}},3000)});
   const r=await Promise.race([askWorker({blob:small}),watchdog]);
-  if(r.t==="err")throw new Error(r.m);
+  if(!live())return;if(r.t==="err")throw new Error(r.m);
   const q=r.v;let n=0;for(const x of q)n+=x*x;n=Math.sqrt(n)||1;for(let k=0;k<q.length;k++)q[k]/=n;
   ST.ai="Phân tích ảnh: xong";ST.msg="Đang so với thư viện…";showST();
-  await prep;
+  await prep;if(!live())return;
   const list=nearest(q,null);
   stStop();$("#imgdlg").classList.remove("on");
   showSim("Kết quả tìm theo ảnh",URL.createObjectURL(small),list);
- }catch(e){console.error(e);stStop();
-  $("#imgst").innerHTML="<b style='color:#f0716a'>Không tìm được:</b> "+esc(e&&e.message||e)+"<br>Bạn có thể thử lại, hoặc dùng Chrome / Edge / Cốc Cốc bản mới."}
- finally{BUSY=false}}
+ }catch(e){console.error(e);if(!live())return;stStop();
+  $("#imgst").innerHTML="<b style='color:#f0716a'>Không tìm được:</b> "+esc(e&&e.message||e)+"<br>Bạn có thể thử lại, hoặc dùng Chrome / Edge / Cốc Cốc bản mới."}}
 $("#imgbtn").onclick=()=>{$("#imgst").innerHTML='Tìm trong cả thư viện của bạn và usdz-gallery. Nếu không có đúng model, sẽ hiện các model giống nhất.<br>Ảnh chỉ được xử lý trên máy bạn, không gửi đi đâu.';$("#imgdlg").classList.add("on");
  // chuan bi san khi mo hop thoai: tai bo AI + du lieu trong luc nguoi dung chon anh
  ensureAll().catch(()=>{});askWorker({warm:true}).catch(()=>{})};
@@ -514,8 +515,21 @@ const dz=$("#drop");
 ["dragenter","dragover"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add("over")}));
 ["dragleave","drop"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove("over")}));
 dz.addEventListener("drop",e=>{const f=[...e.dataTransfer.files].find(x=>/^image\//.test(x.type));if(f)searchImage(f);else toast("Hãy kéo một file ảnh")});
-document.addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(x=>x.kind==="file"&&/^image\//.test(x.type));
- if(!it)return;e.preventDefault();searchImage(it.getAsFile())});
+// lay anh tu bo nho tam: file anh (chup man hinh, copy anh, copy file trong Explorer) hoac the <img> trong HTML (copy tu trang web)
+function clipImage(cd){
+ if(!cd)return null;
+ const all=[...(cd.files||[]),...[...(cd.items||[])].filter(x=>x.kind==="file").map(x=>x.getAsFile()).filter(Boolean)];
+ return all.find(f=>/^image\//.test(f.type))||all.find(f=>/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name||""))||null}
+document.addEventListener("paste",async e=>{
+ const cd=e.clipboardData,inBox=/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable;
+ const f=clipImage(cd);
+ if(f){e.preventDefault();toast("Đã nhận ảnh dán, đang tìm…");searchImage(f);return}
+ const m=(cd?.getData("text/html")||"").match(/<img[^>]+src=["']([^"']+)["']/i);
+ if(m&&!inBox){e.preventDefault();toast("Đang lấy ảnh từ nội dung vừa copy…");
+  try{const b=await withTimeout(fetch(m[1]).then(r=>r.blob()),15000,"cham");if(/^image\//.test(b.type)){searchImage(b);return}}catch(_){}
+  toast("Không lấy được ảnh này. Hãy chuột phải vào ảnh → \"Sao chép hình ảnh\", hoặc chụp màn hình (Win+Shift+S) rồi Ctrl+V");return}
+ if(!inBox||$("#imgdlg").classList.contains("on"))
+  toast("Bộ nhớ tạm không có ảnh. Hãy chuột phải vào ảnh → \"Sao chép hình ảnh\", hoặc chụp màn hình (Win+Shift+S) rồi Ctrl+V")});
 $("#lbsim").onclick=()=>findSimilar(FIL[LBI]);
 document.addEventListener("click",e=>{
  const s=e.target.closest("[data-sim]");if(s){findSimilar(FIL[+s.dataset.sim]);return}
