@@ -378,8 +378,9 @@ async function loadExt(sw=true){
   const ti={};T.forEach((t,i)=>ti[t[1]]=i);
   const M2=ents.map((e,i)=>{const ch=e.ch||"";const mine=ch==="hd_usdz";
    const grp=mine?"Kho chính · "+(CHN[ch]||ch):(LB.ext||"Kênh ngoài");
-   const msg=String(e.id||"").includes(":")?String(e.id).split(":")[1]:(e.glb_msg||"");
-   const url=e.url||(ch&&msg?`https://t.me/${ch}/${msg}`:"");
+   // link toi tin chua FILE model (glb_msg); tin trong id thuong chi la anh preview
+   const msg=e.glb_msg||(String(e.id||"").includes(":")?String(e.id).split(":")[1]:"");
+   const url=(ch&&e.glb_msg?`https://t.me/${ch}/${e.glb_msg}`:"")||e.url||(ch&&msg?`https://t.me/${ch}/${msg}`:"");
    const tags=(e.tags||[]).map(t=>ti[t.startsWith("#")?t:"#"+t]).filter(x=>x!==undefined);
    const m={id:"x:"+(e.id||i),cat:cat(mine?grp:grp+"/"+(CHN[ch]||ch||"khác")),name:e.name||"(không tên)",bytes:0,
     sizeStr:e.size||"",...(()=>{try{const u=new URL(e.thumb,XBASE).href;return /^https?:/.test(u)&&e.thumb?{thumb:true,turl:u}:{thumb:false,turl:""}}catch(_){return{thumb:false,turl:""}}})(),msgs:[],url:/^https:\/\/t\.me\//.test(url)?url:"",
