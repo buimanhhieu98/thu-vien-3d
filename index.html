@@ -257,14 +257,16 @@ function card(m,i){return `<div class="card"><div class="th" data-i="${i}">${m.t
 function draw(){$("#grid").innerHTML=FIL.slice(0,SHOWN).map((m,i)=>card(m,i)).join("");
  $("#empty").style.display=FIL.length?"none":"block";
  if(!FIL.length){const e=$("#empty");if($("#onlyimg").checked){e.innerHTML='Không có model nào có ảnh preview khớp bộ lọc (model không có ảnh đang bị ẩn).<br><button class="btn" id="showall" style="margin-top:10px">Hiện cả model không có ảnh</button>';
-  $("#showall").onclick=()=>{$("#onlyimg").checked=false;render()}}else e.textContent="Không có model nào khớp bộ lọc."}
+  $("#showall").onclick=()=>{$("#onlyimg").checked=false;render()}}else e.textContent="Không có model nào khớp bộ lọc.";
+  if(SRC==="mine"&&Q.length){e.insertAdjacentHTML("beforeend",`<br><button class="btn" id="goext" style="margin-top:10px">🔎 Tìm “${esc($("#q").value.trim())}” trong usdz-gallery</button>`);
+   $("#goext").onclick=()=>openExt()}}
  $("#more").textContent=SHOWN<FIL.length?`Đang hiện ${SHOWN}/${FIL.length} — cuộn để xem thêm`:""}
 const SORTS={
  new:(a,b)=>(b.day-a.day)||(a.ord-b.ord),
  name:(a,b)=>a.name.localeCompare(b.name,"vi",{numeric:true}),
  big:(a,b)=>b.bytes-a.bytes, small:(a,b)=>a.bytes-b.bytes};
 function render(top=true){
- Q=fold($("#q").value.trim()).split(/\s+/).filter(Boolean);
+ Q=fold($("#q").value.trim()).split(/\s+/).map(x=>x.replace(/^#+/,"")).filter(Boolean);
  const only=$("#onlyimg").checked;
  drawSimbar();
  if(SIM){FIL=SIM.list.filter(x=>(SIM.kho==="both"||x.m.src===SIM.kho)&&(!only||x.m.thumb)&&(!Q.length||Q.every(q=>x.m.hay.includes(q)))).map(x=>x.m);
@@ -361,7 +363,7 @@ function useDS(k){SRC=k;({M,CATS,TAGS}=DS[k]);CAT=-1;SEL.clear();VIEWP=null;SIM=
  document.querySelectorAll(".srcs button").forEach(b=>b.classList.toggle("on",b.dataset.src===k));
  $("#q").placeholder=k==="ext"?"Tìm trong usdz-gallery (tên, #tag, kênh)…":"Tìm theo tên / mã model, danh mục…";
  drawPrjs();drawCats();render()}
-function finish(m){m.catName=CATS_OF(m);m.hay=fold(dot([m.name,m.catName,m.meta,m.tags.map(i=>m._T[i][1]).join(" ")]));BYID[m.id]=m;return m}
+function finish(m){m.catName=CATS_OF(m);m.hay=fold(dot([m.name,m.catName,m.meta,m.tags.map(i=>m._T[i][1]).join(" "),m.xt]));BYID[m.id]=m;return m}
 const CATS_OF=m=>m._C[m.cat];
 
 // --- usdz-gallery (cua hoangduong314): doc truc tiep tu trang cua ho, khong luu lai.
@@ -374,7 +376,7 @@ async function loadExt(sw=true){
   const ents=d.entries||[],CHN=d.channels||{},LB=d.tab_labels||{};
   const C=[],ci={},cat=s=>ci[s]??(ci[s]=C.push(s)-1);
   const tc={};ents.forEach(e=>(e.tags||[]).forEach(t=>tc[t]=(tc[t]||0)+1));
-  const T=Object.entries(tc).filter(([t,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,120).map(([t])=>["Thẻ",t.startsWith("#")?t:"#"+t]);
+  const T=Object.entries(tc).filter(([t,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,400).map(([t])=>["Thẻ",t.startsWith("#")?t:"#"+t]);
   const ti={};T.forEach((t,i)=>ti[t[1]]=i);
   const M2=ents.map((e,i)=>{const ch=e.ch||"";const mine=ch==="hd_usdz";
    const grp=mine?"Kho chính · "+(CHN[ch]||ch):(LB.ext||"Kênh ngoài");
@@ -384,7 +386,9 @@ async function loadExt(sw=true){
    const tags=(e.tags||[]).map(t=>ti[t.startsWith("#")?t:"#"+t]).filter(x=>x!==undefined);
    const m={id:"x:"+(e.id||i),cat:cat(mine?grp:grp+"/"+(CHN[ch]||ch||"khác")),name:e.name||"(không tên)",bytes:0,
     sizeStr:e.size||"",...(()=>{try{const u=new URL(e.thumb,XBASE).href;return /^https?:/.test(u)&&e.thumb?{thumb:true,turl:u}:{thumb:false,turl:""}}catch(_){return{thumb:false,turl:""}}})(),msgs:[],url:/^https:\/\/t\.me\//.test(url)?url:"",
-    day:0,ord:i,dateStr:e.date||"",meta:e.meta||"",tags,_C:C,_T:T};return m});
+    day:0,ord:i,dateStr:e.date||"",meta:e.meta||"",tags,_C:C,_T:T,
+    // tat ca tag goc (ke ca tag hiem) + ten kenh -> de tim kiem giong trang usdz-gallery
+    xt:[(e.tags||[]).join(" "),(e.tags||[]).join(" ").replace(/_/g," "),e.chname||"",ch].join(" ")};return m});
   DG("usdz: xử lý "+M2.length+" mục");M2.forEach(m=>m.src="ext");DS.ext={M:M2,CATS:C,TAGS:T};M2.forEach(finish);DG("usdz: xong");if(!sw)return;useDS("ext");
   toast(`Đã tải ${M2.length.toLocaleString("vi")} mục từ usdz-gallery`);
  }catch(e){console.error(e);toast("Không tải được dữ liệu usdz-gallery");$("#count").textContent="Lỗi tải usdz-gallery";}}
